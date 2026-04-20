@@ -3,10 +3,12 @@ import {
   AlertTriangle,
   Bot,
   FileDiff,
+  FolderSearch,
   FolderOpen,
   History,
   Info,
   Loader2,
+  MessageSquarePlus,
   PauseCircle,
   Pencil,
   Play,
@@ -395,6 +397,8 @@ export function CodexManager({
     React.useState<CodexSessionMetadata | null>(null);
   const [detailsDialogOpen, setDetailsDialogOpen] = React.useState(false);
   const [renameDialogOpen, setRenameDialogOpen] = React.useState(false);
+  const [workspacePickerDialogOpen, setWorkspacePickerDialogOpen] =
+    React.useState(false);
   const [draftThreadName, setDraftThreadName] = React.useState("");
   const [configDialogOpen, setConfigDialogOpen] = React.useState(false);
   const [codexCommand, setCodexCommand] = React.useState("");
@@ -431,6 +435,7 @@ export function CodexManager({
     setSessionMetadata(null);
     setDetailsDialogOpen(false);
     setRenameDialogOpen(false);
+    setWorkspacePickerDialogOpen(false);
     setDraftThreadName("");
   }, [hostConfig?.defaultPath, hostConfig?.id]);
 
@@ -898,6 +903,20 @@ export function CodexManager({
     upsertTurn,
     workspaceBinding?.rootPath,
   ]);
+
+  const resetConversationState = React.useCallback(() => {
+    setCurrentThread(null);
+    setCurrentThreadLoaded(false);
+    setActiveTurnId(null);
+    setPrompt("");
+    setPendingServerRequests([]);
+    setThreads([]);
+    setSessionMetadata(null);
+    setDetailsDialogOpen(false);
+    setRenameDialogOpen(false);
+    setDraftThreadName("");
+    setLeftSidebarView("history");
+  }, []);
 
   const interruptTurn = React.useCallback(async () => {
     if (!currentThread?.id || !activeTurnId) return;
@@ -1799,16 +1818,51 @@ export function CodexManager({
   const handleWorkspaceSelected = React.useCallback(
     (rootPath: string) => {
       persistWorkspaceBinding({ rootPath });
-      setCurrentThread(null);
-      setCurrentThreadLoaded(false);
-      setActiveTurnId(null);
-      setPendingServerRequests([]);
+      resetConversationState();
       setConnectionError(null);
       setStderrLines([]);
-      setLeftSidebarView("history");
+      setWorkspacePickerDialogOpen(false);
       toast.success(t("codex.workspaceSelected"));
     },
-    [persistWorkspaceBinding, t],
+    [persistWorkspaceBinding, resetConversationState, t],
+  );
+
+  const handleCreateConversationInCurrentWorkspace = React.useCallback(() => {
+    if (!workspaceBinding?.rootPath) return;
+
+    persistWorkspaceBinding({ rootPath: workspaceBinding.rootPath });
+    resetConversationState();
+    toast.success(t("codex.newConversationReady"));
+  }, [persistWorkspaceBinding, resetConversationState, t, workspaceBinding?.rootPath]);
+
+  const canCreateFreshConversation =
+    !!workspaceBinding?.rootPath &&
+    !activeTurnId &&
+    !isLoadingThread &&
+    !isSending &&
+    pendingServerRequests.length === 0;
+
+  const renderConversationActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={handleCreateConversationInCurrentWorkspace}
+        disabled={!canCreateFreshConversation}
+      >
+        <MessageSquarePlus className="mr-2 h-4 w-4" />
+        {t("codex.newConversation")}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => setWorkspacePickerDialogOpen(true)}
+        disabled={!canCreateFreshConversation}
+      >
+        <FolderSearch className="mr-2 h-4 w-4" />
+        {t("codex.newConversationOtherDirectory")}
+      </Button>
+    </div>
   );
 
   const handleRenameThread = React.useCallback(async () => {
@@ -2104,6 +2158,7 @@ export function CodexManager({
                       {t("codex.resume")}
                     </Button>
                   )}
+                  {renderConversationActions}
                   <Button
                     size="sm"
                     variant="outline"
@@ -2499,6 +2554,39 @@ export function CodexManager({
                 {t("codex.renameSession")}
               </Button>
             </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      <Dialog
+        open={workspacePickerDialogOpen}
+        onOpenChange={setWorkspacePickerDialogOpen}
+      >
+        {workspacePickerDialogOpen && (
+          <DialogContent className="h-[85vh] max-w-5xl gap-0 overflow-hidden p-0">
+            <DialogHeader className="sr-only">
+              <DialogTitle>
+                {t("codex.newConversationOtherDirectoryTitle")}
+              </DialogTitle>
+              <DialogDescription>
+                {t("codex.newConversationOtherDirectoryDescription")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="min-h-0">
+              <CodexWorkspaceExplorer
+                hostConfig={hostConfig!}
+                rootPath={
+                  workspaceBinding?.rootPath ||
+                  hostConfig?.defaultPath ||
+                  "/"
+                }
+                mode="select"
+                runtimeAuth={runtimeAuth}
+                onRuntimeAuthChange={setRuntimeAuth}
+                onSelectRoot={handleWorkspaceSelected}
+              />
+            </div>
           </DialogContent>
         )}
       </Dialog>
