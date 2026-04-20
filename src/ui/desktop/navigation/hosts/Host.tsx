@@ -13,6 +13,7 @@ import {
   Pencil,
   ArrowDownUp,
   Container,
+  Sparkles,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -87,7 +88,7 @@ export function Host({ host: initialHost }: HostProps): React.ReactElement {
     }
     try {
       return JSON.parse(host.statsConfig);
-    } catch (e) {
+    } catch {
       return DEFAULT_STATS_CONFIG;
     }
   }, [host.statsConfig]);
@@ -160,10 +161,19 @@ export function Host({ host: initialHost }: HostProps): React.ReactElement {
     addTab({ type: "terminal", title, hostConfig: host });
   };
 
+  const handleCodexClick = () => {
+    addTab({
+      type: "codex",
+      title: `${title} · ${t("nav.codex")}`,
+      hostConfig: host,
+    });
+  };
+
   const isSSH = !host.connectionType || host.connectionType === "ssh";
 
   const visibleButtons = [
     host.enableTerminal && (host.showTerminalInSidebar ?? true),
+    isSSH,
     isSSH && host.enableFileManager && (host.showFileManagerInSidebar ?? false),
     isSSH &&
       host.enableTunnel &&
@@ -205,6 +215,16 @@ export function Host({ host: initialHost }: HostProps): React.ReactElement {
               ) : (
                 <Terminal />
               )}
+            </Button>
+          )}
+
+          {isSSH && (
+            <Button
+              variant="outline"
+              className="!px-2 border-1 border-edge"
+              onClick={handleCodexClick}
+            >
+              <Sparkles />
             </Button>
           )}
 
@@ -298,6 +318,15 @@ export function Host({ host: initialHost }: HostProps): React.ReactElement {
                     <Terminal className="h-4 w-4" />
                   )}
                   <span className="flex-1">{t("hosts.openTerminal")}</span>
+                </DropdownMenuItem>
+              )}
+              {isSSH && (
+                <DropdownMenuItem
+                  onClick={handleCodexClick}
+                  className="flex items-center gap-2 cursor-pointer px-3 py-2 hover:bg-hover text-foreground-secondary"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span className="flex-1">{t("hosts.openCodex")}</span>
                 </DropdownMenuItem>
               )}
               {isSSH &&

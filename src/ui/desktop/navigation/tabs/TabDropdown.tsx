@@ -14,6 +14,7 @@ import {
   Folder as FolderIcon,
   ArrowDownUp as TunnelIcon,
   Container as DockerIcon,
+  Sparkles,
   Shield as AdminIcon,
   Network as SshManagerIcon,
   User as UserIcon,
@@ -33,6 +34,8 @@ export function TabDropdown(): React.ReactElement {
         return <Home className="h-4 w-4" />;
       case "terminal":
         return <TerminalIcon className="h-4 w-4" />;
+      case "codex":
+        return <Sparkles className="h-4 w-4" />;
       case "server_stats":
         return <ServerIcon className="h-4 w-4" />;
       case "file_manager":
@@ -60,6 +63,8 @@ export function TabDropdown(): React.ReactElement {
         return t("nav.home");
       case "server_stats":
         return tab.title || t("nav.serverStats");
+      case "codex":
+        return tab.title || t("nav.codex");
       case "file_manager":
         return tab.title || t("nav.fileManager");
       case "tunnel":

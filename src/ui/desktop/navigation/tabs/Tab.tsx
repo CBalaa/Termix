@@ -17,6 +17,7 @@ import {
   ArrowDownUp as TunnelIcon,
   Container as DockerIcon,
   Key,
+  Sparkles,
 } from "lucide-react";
 import type { SSHHost } from "@/types";
 
@@ -173,6 +174,7 @@ export function Tab({
 
   if (
     tabType === "terminal" ||
+    tabType === "codex" ||
     tabType === "server_stats" ||
     tabType === "file_manager" ||
     tabType === "rdp" ||
@@ -182,6 +184,7 @@ export function Tab({
     tabType === "docker" ||
     tabType === "user_profile"
   ) {
+    const isCodex = tabType === "codex";
     const isServer = tabType === "server_stats";
     const isFileManager = tabType === "file_manager";
     const isTunnel = tabType === "tunnel";
@@ -191,6 +194,8 @@ export function Tab({
       title ||
       (isServer
         ? t("nav.serverStats")
+        : isCodex
+          ? t("nav.codex")
         : isFileManager
           ? t("nav.fileManager")
           : isTunnel
@@ -218,6 +223,8 @@ export function Tab({
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           {isServer ? (
             <ServerIcon className="h-4 w-4 flex-shrink-0" />
+          ) : isCodex ? (
+            <Sparkles className="h-4 w-4 flex-shrink-0" />
           ) : isFileManager ? (
             <FolderIcon className="h-4 w-4 flex-shrink-0" />
           ) : isTunnel ? (

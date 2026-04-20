@@ -682,7 +682,14 @@ class AuthManager {
       }
 
       const dataKey = this.userCrypto.getUserDataKey(userId);
-      authReq.dataKey = dataKey || undefined;
+      if (!dataKey) {
+        return res.status(401).json({
+          error: "Session expired - please log in again",
+          code: "SESSION_EXPIRED",
+        });
+      }
+
+      authReq.dataKey = dataKey;
       next();
     };
   }

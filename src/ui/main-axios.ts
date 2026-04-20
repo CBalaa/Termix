@@ -274,7 +274,8 @@ export function getCookie(name: string): string | undefined {
     const parts = value.split(`; ${name}=`);
     const encodedToken =
       parts.length === 2 ? parts.pop()?.split(";").shift() : undefined;
-    const token = encodedToken ? decodeURIComponent(encodedToken) : undefined;
+    const token =
+      encodedToken ? decodeURIComponent(encodedToken) : localStorage.getItem(name) || undefined;
     return token;
   }
 }
@@ -316,14 +317,15 @@ function createApiInstance(
       logger.requestStart(method, fullUrl, context);
     }
 
+    const storedToken = localStorage.getItem("jwt");
+
     if (isElectron()) {
       config.headers["X-Electron-App"] = "true";
+    }
 
-      const token = localStorage.getItem("jwt");
-      if (token) {
-        config.headers["Authorization"] = `Bearer ${token}`;
-        userWasAuthenticated = true;
-      }
+    if (storedToken) {
+      config.headers["Authorization"] = `Bearer ${storedToken}`;
+      userWasAuthenticated = true;
     }
 
     if (typeof window !== "undefined" && (window as any).ReactNativeWebView) {
@@ -1008,8 +1010,22 @@ export async function getSSHHosts(): Promise<SSHHostWithStatus[]> {
     const hostsResponse = await sshHostApi.get("/db/host");
     const hosts: SSHHost[] = hostsResponse.data;
 
-    const statusesResponse = await getAllServerStatuses();
-    const statuses = statusesResponse || {};
+    let statuses: Record<number, ServerStatus> = {};
+    try {
+      const statusesResponse = await getAllServerStatuses();
+      statuses = statusesResponse || {};
+    } catch (statusError) {
+      apiLogger.warn(
+        "Failed to fetch server statuses while loading hosts; using unknown status fallback",
+        {
+          operation: "fetch_ssh_hosts_status_fallback",
+          error:
+            statusError instanceof Error
+              ? statusError.message
+              : "Unknown error",
+        },
+      );
+    }
 
     return hosts.map((host) => ({
       ...host,
@@ -2531,7 +2547,7 @@ export async function loginUser(
 
     const hasToken = response.data.token;
 
-    if (isElectron() && hasToken) {
+    if (hasToken) {
       localStorage.setItem("jwt", response.data.token);
     }
 
@@ -3005,7 +3021,7 @@ export async function verifyTOTPLogin(
 
     const hasToken = response.data.token;
 
-    if (isElectron() && hasToken) {
+    if (hasToken) {
       localStorage.setItem("jwt", response.data.token);
     }
 

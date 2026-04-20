@@ -140,6 +140,7 @@ import { systemLogger, versionLogger } from "./utils/logger.js";
     await import("./ssh/server-stats.js");
     await import("./ssh/docker.js");
     await import("./ssh/docker-console.js");
+    await import("./ssh/codex.js");
     await import("./dashboard.js");
 
     // Initialize Guacamole server for RDP/VNC/Telnet support

@@ -8,6 +8,7 @@ import {
 } from "@/ui/desktop/apps/features/guacamole/GuacamoleDisplay.tsx";
 import { TunnelManager } from "@/ui/desktop/apps/features/tunnel/TunnelManager.tsx";
 import { DockerManager } from "@/ui/desktop/apps/features/docker/DockerManager.tsx";
+import { CodexManager } from "@/ui/desktop/apps/features/codex/CodexManager.tsx";
 import { NetworkGraphCard } from "@/ui/desktop/apps/dashboard/cards/NetworkGraphCard";
 import { useTabs } from "@/ui/desktop/navigation/tabs/TabContext.tsx";
 import {
@@ -76,6 +77,43 @@ const SPLIT_LAYOUTS: Record<number, LayoutNode> = {
   },
 };
 
+class PaneErrorBoundary extends React.Component<
+  { children: React.ReactNode; title: string },
+  { error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode; title: string }) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error(`${this.props.title} pane crashed`, error, errorInfo);
+  }
+
+  render() {
+    if (!this.state.error) {
+      return this.props.children;
+    }
+
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-background p-6 text-foreground">
+        <div className="max-w-xl rounded-lg border border-destructive/40 bg-destructive/5 p-4">
+          <div className="text-sm font-semibold text-destructive">
+            {this.props.title} failed to render
+          </div>
+          <pre className="mt-3 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+            {this.state.error.message || String(this.state.error)}
+          </pre>
+        </div>
+      </div>
+    );
+  }
+}
+
 interface TerminalViewProps {
   isTopbarOpen?: boolean;
   rightSidebarOpen?: boolean;
@@ -109,6 +147,7 @@ export function AppView({
       tabs.filter(
         (tab: TabData) =>
           tab.type === "terminal" ||
+          tab.type === "codex" ||
           tab.type === "server_stats" ||
           tab.type === "file_manager" ||
           tab.type === "rdp" ||
@@ -315,8 +354,7 @@ export function AppView({
       <div className="absolute inset-0 z-[1]">
         {sortedTerminalTabs.map((t: TabData) => {
           const hasStyle = !!styles[t.id];
-          const isVisible =
-            hasStyle || (allSplitScreenTab.length === 0 && t.id === currentTab);
+          const isVisible = hasStyle || t.id === currentTab;
 
           const effectiveVisible = isVisible;
 
@@ -395,6 +433,17 @@ export function AppView({
                     onClose={() => removeTab(t.id)}
                     onTitleChange={(title) => updateTab(t.id, { title })}
                   />
+                ) : t.type === "codex" ? (
+                  <PaneErrorBoundary title="Codex">
+                    <CodexManager
+                      key={`codex-${t.id}-${t.instanceId || ""}`}
+                      hostConfig={t.hostConfig}
+                      title={t.title}
+                      isVisible={effectiveVisible}
+                      embedded
+                      onClose={() => removeTab(t.id)}
+                    />
+                  </PaneErrorBoundary>
                 ) : t.type === "server_stats" ? (
                   <ServerView
                     key={`stats-${t.id}-${t.instanceId || ""}`}

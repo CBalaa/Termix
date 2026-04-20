@@ -14,6 +14,7 @@ import FileManagerApp from "./ui/desktop/apps/features/file-manager/FileManagerA
 import TunnelApp from "./ui/desktop/apps/features/tunnel/TunnelApp.tsx";
 import ServerStatsApp from "./ui/desktop/apps/features/server-stats/ServerStatsApp.tsx";
 import DockerApp from "./ui/desktop/apps/features/docker/DockerApp.tsx";
+import CodexApp from "./ui/desktop/apps/features/codex/CodexApp.tsx";
 import GuacamoleApp from "@/ui/desktop/apps/features/guacamole/GuacamoleApp.tsx";
 
 const FullscreenApp: React.FC = () => {
@@ -34,6 +35,8 @@ const FullscreenApp: React.FC = () => {
       return <ServerStatsApp hostId={hostId || undefined} />;
     case "docker":
       return <DockerApp hostId={hostId || undefined} />;
+    case "codex":
+      return <CodexApp hostId={hostId || undefined} />;
     case "rdp":
     case "vnc":
     case "telnet":

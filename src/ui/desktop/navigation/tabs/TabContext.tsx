@@ -168,6 +168,8 @@ export function TabProvider({ children }: TabProviderProps) {
     const defaultTitle =
       tabType === "server_stats"
         ? t("nav.serverStats")
+        : tabType === "codex"
+          ? t("nav.codex")
         : tabType === "file_manager"
           ? t("nav.fileManager")
           : tabType === "tunnel"
@@ -235,6 +237,7 @@ export function TabProvider({ children }: TabProviderProps) {
     const instanceId = `tab_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     const needsUniqueTitle =
       tabData.type === "terminal" ||
+      tabData.type === "codex" ||
       tabData.type === "server_stats" ||
       tabData.type === "file_manager" ||
       tabData.type === "tunnel" ||

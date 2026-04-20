@@ -147,6 +147,7 @@ export function LeftSidebar({
   const fetchHosts = React.useCallback(async () => {
     try {
       const newHosts = await getSSHHosts();
+      setHostsError(null);
       const prevHosts = prevHostsRef.current;
 
       const existingHostsMap = new Map(prevHosts.map((h) => [h.id, h]));

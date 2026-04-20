@@ -437,6 +437,7 @@ export interface TabContextTab {
   type:
     | "home"
     | "terminal"
+    | "codex"
     | "ssh_manager"
     | "server_stats"
     | "admin"

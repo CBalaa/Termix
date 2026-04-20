@@ -94,6 +94,7 @@ export function LeftSidebar({
   const fetchHosts = useCallback(async () => {
     try {
       const newHosts = await getSSHHosts();
+      setHostsError(null);
       const prevHosts = prevHostsRef.current;
 
       if (JSON.stringify(newHosts) !== JSON.stringify(prevHosts)) {

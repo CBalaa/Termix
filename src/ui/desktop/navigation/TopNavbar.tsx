@@ -369,6 +369,7 @@ export function TopNavbar({
               Array.isArray(allSplitScreenTab) &&
               allSplitScreenTab.includes(tab.id);
             const isTerminal = tab.type === "terminal";
+            const isCodex = tab.type === "codex";
             const isServer = tab.type === "server_stats";
             const isFileManager = tab.type === "file_manager";
             const isTunnel = tab.type === "tunnel";
@@ -379,7 +380,12 @@ export function TopNavbar({
             const isRdp = tab.type === "rdp";
             const isVnc = tab.type === "vnc";
             const isSplittable =
-              isTerminal || isServer || isFileManager || isTunnel || isDocker;
+              isTerminal ||
+              isCodex ||
+              isServer ||
+              isFileManager ||
+              isTunnel ||
+              isDocker;
             const disableSplit = !isSplittable;
             const disableActivate =
               isSplit ||

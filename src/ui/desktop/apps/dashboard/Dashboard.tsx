@@ -159,37 +159,57 @@ export function Dashboard({
     if (!loggedIn) return;
 
     const fetchDashboardData = async () => {
-      try {
-        const uptimeInfo = await getUptime();
-        setUptime(uptimeInfo.formatted);
+      let hosts: Array<{
+        id: number;
+        name: string;
+        authType?: string;
+        statsConfig?: string | { metricsEnabled?: boolean };
+        tunnelConnections?: unknown;
+      }> = [];
 
+      try {
         const updateDisabled =
           localStorage.getItem("disableUpdateCheck") === "true";
         setUpdateCheckDisabled(updateDisabled);
-        if (!updateDisabled) {
+
+        try {
+          const uptimeInfo = await getUptime();
+          setUptime(uptimeInfo.formatted);
+        } catch (error) {
+          console.error("Failed to fetch uptime:", error);
+        }
+
+        try {
           const versionInfo = await getVersionInfo();
           setVersionText(`v${versionInfo.localVersion}`);
           if (
-            versionInfo.status === "up_to_date" ||
-            versionInfo.status === "requires_update"
+            !updateDisabled &&
+            (versionInfo.status === "up_to_date" ||
+              versionInfo.status === "requires_update")
           ) {
             setVersionStatus(versionInfo.status);
           }
-        } else {
-          const versionInfo = await getVersionInfo();
-          setVersionText(`v${versionInfo.localVersion}`);
+        } catch (error) {
+          console.error("Failed to fetch version info:", error);
         }
 
         try {
           await getDatabaseHealth();
           setDbHealth("healthy");
-        } catch {
+        } catch (error) {
           setDbHealth("error");
+          console.error("Failed to fetch database health:", error);
         }
 
-        const hostsResponse = await getSSHHosts();
-        const hosts = Array.isArray(hostsResponse) ? hostsResponse : [];
-        setTotalServers(hosts.length);
+        try {
+          const hostsResponse = await getSSHHosts();
+          hosts = Array.isArray(hostsResponse) ? hostsResponse : [];
+          setTotalServers(hosts.length);
+        } catch (error) {
+          console.error("Failed to fetch hosts:", error);
+          hosts = [];
+          setTotalServers(0);
+        }
 
         let totalTunnelsCount = 0;
         for (const host of hosts) {
@@ -197,7 +217,9 @@ export function Dashboard({
             try {
               const tunnelConnections = Array.isArray(host.tunnelConnections)
                 ? host.tunnelConnections
-                : JSON.parse(host.tunnelConnections);
+                : typeof host.tunnelConnections === "string"
+                  ? JSON.parse(host.tunnelConnections)
+                  : [];
               if (Array.isArray(tunnelConnections)) {
                 totalTunnelsCount += tunnelConnections.length;
               }
@@ -208,115 +230,117 @@ export function Dashboard({
         }
         setTotalTunnels(totalTunnelsCount);
 
-        const credentialsResponse = await getCredentials();
-        const credentials = Array.isArray(credentialsResponse)
-          ? credentialsResponse
-          : [];
-        setTotalCredentials(credentials.length);
+        try {
+          const credentialsResponse = await getCredentials();
+          const credentials = Array.isArray(credentialsResponse)
+            ? credentialsResponse
+            : [];
+          setTotalCredentials(credentials.length);
+        } catch (error) {
+          console.error("Failed to fetch credentials:", error);
+          setTotalCredentials(0);
+        }
 
         setRecentActivityLoading(true);
-        const activityResponse = await getRecentActivity(35);
-        const activity = Array.isArray(activityResponse)
-          ? activityResponse
-          : [];
-        setRecentActivity(activity);
-        setRecentActivityLoading(false);
+        try {
+          const activityResponse = await getRecentActivity(35);
+          const activity = Array.isArray(activityResponse)
+            ? activityResponse
+            : [];
+          setRecentActivity(activity);
+        } catch (error) {
+          console.error("Failed to fetch recent activity:", error);
+          setRecentActivity([]);
+        } finally {
+          setRecentActivityLoading(false);
+        }
+
+        setInitialLoading(false);
 
         setServerStatsLoading(true);
         const newViewerSessions = new Map<number, string>();
-        const serversWithStats = await Promise.all(
-          hosts
-            .slice(0, 50)
-            .map(
-              async (host: {
-                id: number;
-                name: string;
-                authType?: string;
-                statsConfig?: string | { metricsEnabled?: boolean };
-              }) => {
-                try {
-                  let statsConfig: { metricsEnabled?: boolean } = {
-                    metricsEnabled: true,
-                  };
-                  if (host.statsConfig) {
-                    if (typeof host.statsConfig === "string") {
-                      statsConfig = JSON.parse(host.statsConfig);
-                    } else {
-                      statsConfig = host.statsConfig;
-                    }
-                  }
-
-                  if (statsConfig.metricsEnabled === false) {
-                    return null;
-                  }
-
-                  if (host.authType === "none") {
-                    return null;
-                  }
-
-                  if (host.authType === "opkssh") {
-                    return null;
-                  }
-
-                  const existingSession = viewerSessions.get(host.id);
-                  let sessionId = existingSession;
-
-                  if (!existingSession) {
-                    try {
-                      const viewerResult = await registerMetricsViewer(host.id);
-                      if (
-                        viewerResult.success &&
-                        viewerResult.viewerSessionId
-                      ) {
-                        sessionId = viewerResult.viewerSessionId;
-                        newViewerSessions.set(host.id, sessionId);
-                      }
-                    } catch (error) {
-                      console.error(
-                        `Failed to register viewer for host ${host.id}:`,
-                        error,
-                      );
-                    }
+        try {
+          const serversWithStats = await Promise.all(
+            hosts.slice(0, 50).map(async (host) => {
+              try {
+                let statsConfig: { metricsEnabled?: boolean } = {
+                  metricsEnabled: true,
+                };
+                if (host.statsConfig) {
+                  if (typeof host.statsConfig === "string") {
+                    statsConfig = JSON.parse(host.statsConfig);
                   } else {
-                    newViewerSessions.set(host.id, existingSession);
+                    statsConfig = host.statsConfig;
                   }
-
-                  const metrics = await getServerMetricsById(host.id);
-                  return {
-                    id: host.id,
-                    name: host.name || `Host ${host.id}`,
-                    cpu: metrics.cpu.percent,
-                    ram: metrics.memory.percent,
-                  };
-                } catch {
-                  return {
-                    id: host.id,
-                    name: host.name || `Host ${host.id}`,
-                    cpu: null,
-                    ram: null,
-                  };
                 }
-              },
-            ),
-        );
-        setViewerSessions(newViewerSessions);
-        const validServerStats = serversWithStats.filter(
-          (
-            server,
-          ): server is {
-            id: number;
-            name: string;
-            cpu: number | null;
-            ram: number | null;
-          } => server !== null && server.cpu !== null && server.ram !== null,
-        );
-        setServerStats(validServerStats);
-        setServerStatsLoading(false);
+
+                if (statsConfig.metricsEnabled === false) {
+                  return null;
+                }
+
+                if (host.authType === "none" || host.authType === "opkssh") {
+                  return null;
+                }
+
+                const existingSession = viewerSessions.get(host.id);
+                let sessionId = existingSession;
+
+                if (!existingSession) {
+                  try {
+                    const viewerResult = await registerMetricsViewer(host.id);
+                    if (viewerResult.success && viewerResult.viewerSessionId) {
+                      sessionId = viewerResult.viewerSessionId;
+                      newViewerSessions.set(host.id, sessionId);
+                    }
+                  } catch (error) {
+                    console.error(
+                      `Failed to register viewer for host ${host.id}:`,
+                      error,
+                    );
+                  }
+                } else {
+                  newViewerSessions.set(host.id, existingSession);
+                }
+
+                const metrics = await getServerMetricsById(host.id);
+                return {
+                  id: host.id,
+                  name: host.name || `Host ${host.id}`,
+                  cpu: metrics.cpu.percent,
+                  ram: metrics.memory.percent,
+                };
+              } catch {
+                return {
+                  id: host.id,
+                  name: host.name || `Host ${host.id}`,
+                  cpu: null,
+                  ram: null,
+                };
+              }
+            }),
+          );
+          setViewerSessions(newViewerSessions);
+          const validServerStats = serversWithStats.filter(
+            (
+              server,
+            ): server is {
+              id: number;
+              name: string;
+              cpu: number | null;
+              ram: number | null;
+            } => server !== null && server.cpu !== null && server.ram !== null,
+          );
+          setServerStats(validServerStats);
+        } catch (error) {
+          console.error("Failed to fetch server stats:", error);
+          setServerStats([]);
+        } finally {
+          setServerStatsLoading(false);
+        }
       } catch (error) {
         console.error("Failed to fetch dashboard data:", error);
         setRecentActivityLoading(false);
         setServerStatsLoading(false);
-      } finally {
         setInitialLoading(false);
       }
     };

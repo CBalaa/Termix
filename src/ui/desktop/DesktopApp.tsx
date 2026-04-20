@@ -279,6 +279,7 @@ function AppContent({
   const currentTabData = tabs.find((tab) => tab.id === currentTab);
   const showTerminalView =
     currentTabData?.type === "terminal" ||
+    currentTabData?.type === "codex" ||
     currentTabData?.type === "server_stats" ||
     currentTabData?.type === "file_manager" ||
     currentTabData?.type === "rdp" ||
